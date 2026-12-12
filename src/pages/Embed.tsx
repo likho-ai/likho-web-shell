@@ -6,25 +6,26 @@
  *   /embed/recordings/<rec_… or the dialer's id>#token=lt_…      ?t=<seconds>  ?theme=light|dark
  */
 import { LikhoProvider } from '@likho-ai/web-sdk';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { Remote } from '../lib/remotes';
 import { useTheme } from '../lib/theme';
 
-/** The token from the fragment (preferred) or the query. */
-export function readEmbedToken(hash: string, search: string): string {
-  const fragment = new URLSearchParams(hash.replace(/^#/, ''));
-  const query = new URLSearchParams(search);
-  return (fragment.get('token') ?? query.get('token') ?? '').trim();
+/** The token from the fragment; only there, so that it never reaches a server or its logs. */
+export function readEmbedToken(hash: string): string {
+  return (new URLSearchParams(hash.replace(/^#/, '')).get('token') ?? '').trim();
 }
 
 export function EmbedTranscriptPage({ apiOrigin, manifestUrl }: { apiOrigin: string; manifestUrl: string }) {
   const { ref = '' } = useParams<{ ref: string }>();
   const location = useLocation();
-  const token = useMemo(
-    () => readEmbedToken(location.hash, location.search),
-    [location.hash, location.search],
-  );
+  // Read once: the fragment is taken out of the address right after, so that the token is not
+  // left in the history, a copied link or a screenshot.
+  const [token] = useState(() => readEmbedToken(location.hash));
+  useLayoutEffect(() => {
+    if (window.location.hash)
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, []);
   const query = new URLSearchParams(location.search);
   const startAt = Math.max(0, Number(query.get('t')) || 0);
   const wanted = query.get('theme');

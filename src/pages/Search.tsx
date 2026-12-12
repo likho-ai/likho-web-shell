@@ -147,14 +147,19 @@ export function SearchPage() {
       />
 
       {!query && <p className="text-ink-2">Start with a word or two.</p>}
-      {query && result.isLoading && <p className="text-ink-2">Searching…</p>}
+      {query && (result.isLoading || result.isPlaceholderData) && <p className="text-ink-2">Searching…</p>}
       {query && result.error && (
         <p role="alert" className="text-danger">
           {result.error.message}
         </p>
       )}
-      {data && (
-        <section aria-label="Results" className="space-y-3">
+      {data && !result.error && (
+        // While the next words are asked for, the last answer stays, dimmed, under them.
+        <section
+          aria-label="Results"
+          aria-busy={result.isPlaceholderData}
+          className={`space-y-3 transition-opacity ${result.isPlaceholderData ? 'opacity-50' : ''}`}
+        >
           <p className="text-sm text-ink-2" aria-live="polite">
             {data.total === 0
               ? `Nothing for “${query}”.`
