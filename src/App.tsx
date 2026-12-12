@@ -26,9 +26,17 @@ function NotFound() {
   );
 }
 
-function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
-  const onUnauthenticated = useMemo(() => () => navigate('/login'), [navigate]);
+  // The place is read when it happens (not from useLocation), so the handler, and with it the
+  // client, stays the same across navigations. The sign-in page goes back there afterwards.
+  const onUnauthenticated = useMemo(
+    () => () => {
+      const { pathname, search } = window.location;
+      navigate('/login', pathname === '/login' ? undefined : { state: { from: pathname + search } });
+    },
+    [navigate],
+  );
   return (
     <LikhoProvider baseUrl={config.apiOrigin} onUnauthenticated={onUnauthenticated}>
       {children}

@@ -45,9 +45,9 @@ describe('the embedded transcript page', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('reads the token from the fragment, never the server, and mounts the panel for the call', async () => {
-    expect(readEmbedToken('#token=lt_abc', '')).toBe('lt_abc');
-    expect(readEmbedToken('', '?token=lt_q')).toBe('lt_q');
-    expect(readEmbedToken('#x=1', '?y=2')).toBe('');
+    expect(readEmbedToken('#token=lt_abc')).toBe('lt_abc');
+    expect(readEmbedToken('')).toBe('');
+    expect(readEmbedToken('#x=1')).toBe('');
 
     // A component that suspends with use() must be rendered inside an awaited act().
     await act(async () => {
@@ -64,9 +64,23 @@ describe('the embedded transcript page', () => {
     expect(seenProps.at(-1)).toEqual({ recordingId: 'rec_1', startAt: 0 });
   });
 
-  it('asks for a token when there is none', async () => {
-    page('/embed/recordings/d000-call');
+  it('asks for a token when there is none, and takes none from the query', async () => {
+    page('/embed/recordings/d000-call?token=lt_q');
     expect(await screen.findByRole('alert')).toHaveTextContent('needs a token');
     expect(loaded).toEqual([]);
+  });
+
+  it('takes the token out of the address once read, and keeps using it', async () => {
+    window.history.replaceState(null, '', '/embed/recordings/rec_1?t=3#token=lt_abc');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    await act(async () => {
+      page('/embed/recordings/rec_1?t=3#token=lt_abc');
+    });
+    expect(await screen.findByText('Panel for rec_1')).toBeInTheDocument();
+    expect(replace).toHaveBeenCalledWith(null, '', '/embed/recordings/rec_1?t=3');
+    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('?t=3');
+    replace.mockRestore();
+    window.history.replaceState(null, '', '/');
   });
 });

@@ -1,3 +1,4 @@
+import { LikhoClient } from '@likho-ai/web-sdk';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -100,6 +101,72 @@ describe('the search page', () => {
     const before = asked.length;
     await user.click(screen.getByRole('button', { name: 'Search' }));
     await waitFor(() => expect(asked.length).toBe(before + 1));
+  });
+
+  it('dims the last answer while new words are asked for, and hides it on an error', async () => {
+    let gate: Promise<void> | null = null;
+    let open = () => {};
+    let fail = false;
+    const impl = (async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string) as {
+        query: string;
+        variables: Record<string, unknown>;
+      };
+      const name = /(?:query|mutation) (\w+)/.exec(query)![1]!;
+      const answer = (data: unknown) => new Response(JSON.stringify({ data }));
+      if (name === 'Me') return answer({ me: person });
+      if (name === 'RecordingFacets') return answer({ recordingFacets: [] });
+      if (name === 'SavedSearches') return answer({ savedSearches: [] });
+      if (gate) await gate;
+      if (fail)
+        return new Response(
+          JSON.stringify({ errors: [{ message: 'Search is down.', extensions: { code: 'invalid' } }] }),
+        );
+      const words = String(variables.query);
+      return answer({
+        search: {
+          total: 1,
+          page: 1,
+          pageSize: 20,
+          processingMs: 1,
+          hits: [hit(0, `${words} line`, '', `<mark>${words}</mark> line`)],
+        },
+      });
+    }) as unknown as typeof fetch;
+    renderAt(
+      '/search?q=order',
+      <Routes>
+        <Route path="/search" element={<SearchPage />} />
+      </Routes>,
+      new LikhoClient({ baseUrl: 'http://x', fetch: impl }),
+    );
+    const results = await screen.findByRole('region', { name: 'Results' });
+    await within(results).findByText(/order/, { selector: 'mark' });
+    expect(results).toHaveAttribute('aria-busy', 'false');
+
+    gate = new Promise((resolve) => (open = resolve));
+    const user = userEvent.setup();
+    const box = screen.getByRole('searchbox', { name: 'Words to find' });
+    await user.clear(box);
+    await user.type(box, 'delivery{Enter}');
+    // The old lines stay, dimmed and marked busy, under "Searching…".
+    expect(await screen.findByText('Searching…')).toBeInTheDocument();
+    expect(results).toHaveAttribute('aria-busy', 'true');
+    expect(results).toHaveClass('opacity-50');
+    expect(within(results).getByText(/order/, { selector: 'mark' })).toBeInTheDocument();
+
+    gate = null;
+    open();
+    await within(results).findByText(/delivery/, { selector: 'mark' });
+    expect(screen.queryByText('Searching…')).not.toBeInTheDocument();
+    expect(results).toHaveAttribute('aria-busy', 'false');
+    expect(results).not.toHaveClass('opacity-50');
+
+    // Asking again fails: the error shows, the lines it would contradict do not.
+    fail = true;
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Search is down.');
+    expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
   });
 
   it('narrows by campaign, agent and the days of the calls, and keeps a search for later', async () => {
