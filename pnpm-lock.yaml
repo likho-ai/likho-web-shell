@@ -338,7 +338,7 @@ packages:
       react-dom: ^19.0.0
 
   '@likho-ai/web-sdk@https://github.com/likho-ai/likho-web-sdk/releases/download/v0.12.0-rc.3/likho-ai-web-sdk-0.12.0-rc.3.tgz':
-    resolution: {tarball: https://github.com/likho-ai/likho-web-sdk/releases/download/v0.12.0-rc.3/likho-ai-web-sdk-0.12.0-rc.3.tgz}
+    resolution: {integrity: sha512-LPBKcHvV48mTb9FUa04L8lhZQFsaGymbkqZtruJVz4OjkYXa/JegHFGAis1DQdZAmFaZEaN82nEZKqhZib41pQ==, tarball: https://github.com/likho-ai/likho-web-sdk/releases/download/v0.12.0-rc.3/likho-ai-web-sdk-0.12.0-rc.3.tgz}
     version: 0.12.0-rc.3
     peerDependencies:
       '@tanstack/react-query': ^5.0.0
